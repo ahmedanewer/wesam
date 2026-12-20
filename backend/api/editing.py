@@ -1,0 +1,409 @@
+"""Editing operations and export jobs.
+
+The edit document (segments + export settings) is stored with the project, so
+an edit survives a restart. Every operation is a real change to that document;
+an export renders it with FFmpeg into storage/exports and never touches the
+uploaded file.
+"""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+from typing import Any
+
+from fastapi import APIRouter, HTTPException
+from pydantic import BaseModel, Field
+
+from ..config import SETTINGS
+from ..database import utcnow
+from ..jobs import JobManager
+from ..video.editmodel import EditState, ExportSettings, Segment, new_segment_id
+from ..video.engine import Asset, run_export
+from .deps import db
+
+router = APIRouter(tags=["editing"])
+
+_manager: JobManager | None = None
+
+
+def job_manager() -> JobManager:
+    global _manager
+    if _manager is None:
+        _manager = JobManager(db(), workers=1)
+        _manager.recover()
+    return _manager
+
+
+class SegmentCreate(BaseModel):
+    asset_id: str
+    start: float = Field(default=0.0, ge=0.0)
+    end: float | None = Field(default=None, ge=0.0)
+
+
+class SegmentPatch(BaseModel):
+    start: float | None = Field(default=None, ge=0.0)
+    end: float | None = Field(default=None, ge=0.0)
+    speed: float | None = Field(default=None, ge=0.25, le=4.0)
+    volume: float | None = Field(default=None, ge=0.0, le=2.0)
+
+
+class SplitRequest(BaseModel):
+    at: float = Field(gt=0.0)
+
+
+class ReorderRequest(BaseModel):
+    order: list[str]
+
+
+def _project(project_id: str) -> dict[str, Any]:
+    project = db().get_project(project_id)
+    if not project:
+        raise HTTPException(status_code=404, detail="Project not found")
+    return project
+
+
+def _assets(project: dict[str, Any]) -> dict[str, Asset]:
+    result: dict[str, Asset] = {}
+    for row in project.get("assets", []):
+        if row["kind"] != "video":
+            continue
+        result[row["id"]] = Asset(
+            id=row["id"],
+            path=Path(row["path"]),
+            duration=float(row["duration"] or 0.0),
+            has_audio=bool(row["has_audio"]),
+            width=int(row["width"] or 0),
+            height=int(row["height"] or 0),
+        )
+    return result
+
+
+def _durations(assets: dict[str, Asset]) -> dict[str, float]:
+    return {asset_id: asset.duration for asset_id, asset in assets.items()}
+
+
+def _load_state(project_id: str) -> EditState:
+    raw = db().get_edit_json(project_id)
+    if not raw:
+        return EditState()
+    try:
+        return EditState.model_validate_json(raw)
+    except Exception:
+        return EditState()
+
+
+def _save_state(project_id: str, state: EditState, label: str = "edit") -> None:
+    """Store the new state as a revision so every edit can be undone."""
+    db().push_edit_state(project_id, state.model_dump_json(), label)
+
+
+def _validate(state: EditState, assets: dict[str, Asset]) -> None:
+    for index, segment in enumerate(state.segments, start=1):
+        asset = assets.get(segment.asset_id)
+        if asset is None:
+            raise HTTPException(status_code=400, detail=f"Clip {index} points at a video that is not in this project.")
+        end = segment.resolved_end(asset.duration)
+        if end - segment.start < 0.05:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Clip {index} is empty: start {segment.start:.2f}s, end {end:.2f}s (source is {asset.duration:.2f}s).",
+            )
+        if segment.start >= asset.duration:
+            raise HTTPException(status_code=400, detail=f"Clip {index} starts after the end of its video.")
+
+
+def _view(project: dict[str, Any], state: EditState) -> dict[str, Any]:
+    assets = _assets(project)
+    durations = _durations(assets)
+    names = {row["id"]: row["original_name"] for row in project.get("assets", [])}
+    offset = 0.0
+    segments = []
+    for segment in state.segments:
+        asset = assets.get(segment.asset_id)
+        source_duration = segment.source_duration(asset.duration) if asset else 0.0
+        output_duration = segment.output_duration(asset.duration) if asset else 0.0
+        segments.append(
+            {
+                **segment.model_dump(),
+                "end": segment.resolved_end(asset.duration) if asset else segment.end,
+                "asset_name": names.get(segment.asset_id, "missing file"),
+                "source_duration": round(source_duration, 3),
+                "output_duration": round(output_duration, 3),
+                "offset": round(offset, 3),
+                "missing": asset is None,
+            }
+        )
+        offset += output_duration
+    first = next((a for a in assets.values()), None)
+    width, height = state.target_size(first.width if first else 0, first.height if first else 0)
+    return {
+        "segments": segments,
+        "export": state.export.model_dump(),
+        "total_duration": round(offset, 3),
+        "target_width": width,
+        "target_height": height,
+        "estimated_bytes": state.estimated_bytes(durations, first.width if first else 0, first.height if first else 0),
+        "videos": [
+            {"id": asset.id, "name": names.get(asset.id, ""), "duration": round(asset.duration, 3)}
+            for asset in assets.values()
+        ],
+    }
+
+
+@router.get("/projects/{project_id}/edit")
+def get_edit(project_id: str) -> dict:
+    project = _project(project_id)
+    state = _load_state(project_id)
+    return {
+        "edit": _view(project, state),
+        "jobs": db().list_jobs(project_id, limit=10),
+        "can_undo": db().can_undo(project_id),
+        "can_redo": db().can_redo(project_id),
+        "history": db().edit_history(project_id, limit=12),
+    }
+
+
+@router.post("/projects/{project_id}/undo")
+def undo(project_id: str) -> dict:
+    project = _project(project_id)
+    if db().undo_edit(project_id) is None:
+        raise HTTPException(status_code=409, detail="There is nothing to undo in this project.")
+    state = _load_state(project_id)
+    db().log_activity("edit.undo", "", project_id)
+    return {
+        "edit": _view(project, state),
+        "can_undo": db().can_undo(project_id),
+        "can_redo": db().can_redo(project_id),
+        "history": db().edit_history(project_id, limit=12),
+    }
+
+
+@router.post("/projects/{project_id}/redo")
+def redo(project_id: str) -> dict:
+    project = _project(project_id)
+    if db().redo_edit(project_id) is None:
+        raise HTTPException(status_code=409, detail="There is nothing to redo in this project.")
+    state = _load_state(project_id)
+    db().log_activity("edit.redo", "", project_id)
+    return {
+        "edit": _view(project, state),
+        "can_undo": db().can_undo(project_id),
+        "can_redo": db().can_redo(project_id),
+        "history": db().edit_history(project_id, limit=12),
+    }
+
+
+@router.get("/projects/{project_id}/history")
+def history(project_id: str) -> dict:
+    _project(project_id)
+    return {
+        "history": db().edit_history(project_id, limit=40),
+        "can_undo": db().can_undo(project_id),
+        "can_redo": db().can_redo(project_id),
+    }
+
+
+@router.put("/projects/{project_id}/edit")
+def put_edit(project_id: str, state: EditState) -> dict:
+    project = _project(project_id)
+    _validate(state, _assets(project))
+    _save_state(project_id, state, "save edit list")
+    db().log_activity("edit.save", f"{len(state.segments)} clip(s)", project_id)
+    return {"edit": _view(project, state)}
+
+
+@router.post("/projects/{project_id}/edit/segments", status_code=201)
+def add_segment(project_id: str, payload: SegmentCreate) -> dict:
+    project = _project(project_id)
+    assets = _assets(project)
+    asset = assets.get(payload.asset_id)
+    if asset is None:
+        raise HTTPException(status_code=404, detail="That video is not part of this project.")
+    end = payload.end if payload.end is not None else asset.duration
+    if end - payload.start < 0.05:
+        raise HTTPException(status_code=400, detail="The clip would be empty. Choose an end after the start.")
+    state = _load_state(project_id)
+    state.segments.append(Segment(id=new_segment_id(), asset_id=asset.id, start=payload.start, end=min(end, asset.duration)))
+    _validate(state, assets)
+    _save_state(project_id, state, f"add clip {payload.start:.1f}-{min(end, asset.duration):.1f}s")
+    db().log_activity("edit.add_clip", f"{asset.id} {payload.start:.2f}-{min(end, asset.duration):.2f}", project_id)
+    return {"edit": _view(project, state)}
+
+
+@router.patch("/projects/{project_id}/edit/segments/{segment_id}")
+def patch_segment(project_id: str, segment_id: str, payload: SegmentPatch) -> dict:
+    project = _project(project_id)
+    assets = _assets(project)
+    state = _load_state(project_id)
+    segment = next((s for s in state.segments if s.id == segment_id), None)
+    if segment is None:
+        raise HTTPException(status_code=404, detail="Clip not found in the edit list.")
+    data = payload.model_dump(exclude_unset=True)
+    for key, value in data.items():
+        setattr(segment, key, value)
+    _validate(state, assets)
+    _save_state(project_id, state, "trim clip")
+    db().log_activity("edit.trim" if {"start", "end"} & set(data) else "edit.adjust", segment_id, project_id)
+    return {"edit": _view(project, state)}
+
+
+@router.delete("/projects/{project_id}/edit/segments/{segment_id}")
+def delete_segment(project_id: str, segment_id: str) -> dict:
+    project = _project(project_id)
+    state = _load_state(project_id)
+    before = len(state.segments)
+    state.segments = [s for s in state.segments if s.id != segment_id]
+    if len(state.segments) == before:
+        raise HTTPException(status_code=404, detail="Clip not found in the edit list.")
+    _save_state(project_id, state, "remove clip")
+    db().log_activity("edit.remove_clip", segment_id, project_id)
+    return {"edit": _view(project, state)}
+
+
+@router.post("/projects/{project_id}/edit/segments/{segment_id}/split")
+def split_segment(project_id: str, segment_id: str, payload: SplitRequest) -> dict:
+    project = _project(project_id)
+    assets = _assets(project)
+    state = _load_state(project_id)
+    index = next((i for i, s in enumerate(state.segments) if s.id == segment_id), None)
+    if index is None:
+        raise HTTPException(status_code=404, detail="Clip not found in the edit list.")
+    segment = state.segments[index]
+    asset = assets.get(segment.asset_id)
+    end = segment.resolved_end(asset.duration) if asset else segment.end
+    if end is None or not (segment.start + 0.05 < payload.at < end - 0.05):
+        raise HTTPException(status_code=400, detail="The split point must be inside the clip, not at its edges.")
+    first = segment.model_copy(update={"id": new_segment_id(), "end": payload.at})
+    second = segment.model_copy(update={"id": new_segment_id(), "start": payload.at})
+    state.segments[index : index + 1] = [first, second]
+    _validate(state, assets)
+    _save_state(project_id, state, f"split at {payload.at:.1f}s")
+    db().log_activity("edit.split", f"{segment_id} at {payload.at:.2f}s", project_id)
+    return {"edit": _view(project, state)}
+
+
+@router.post("/projects/{project_id}/edit/reorder")
+def reorder(project_id: str, payload: ReorderRequest) -> dict:
+    project = _project(project_id)
+    state = _load_state(project_id)
+    if sorted(payload.order) != sorted(s.id for s in state.segments):
+        raise HTTPException(status_code=400, detail="The new order must contain every clip exactly once.")
+    by_id = {s.id: s for s in state.segments}
+    state.segments = [by_id[segment_id] for segment_id in payload.order]
+    _save_state(project_id, state, "reorder clips")
+    db().log_activity("edit.reorder", f"{len(payload.order)} clip(s)", project_id)
+    return {"edit": _view(project, state)}
+
+
+@router.put("/projects/{project_id}/edit/export")
+def put_export_settings(project_id: str, payload: ExportSettings) -> dict:
+    project = _project(project_id)
+    state = _load_state(project_id)
+    state.export = payload
+    _save_state(project_id, state, "export settings")
+    return {"edit": _view(project, state)}
+
+
+def _safe_name(name: str) -> str:
+    cleaned = re.sub(r"[^\w\-. \u0600-\u06FF]", "_", name).strip() or "export"
+    return cleaned[:80]
+
+
+@router.post("/projects/{project_id}/export", status_code=202)
+def start_export(project_id: str) -> dict:
+    project = _project(project_id)
+    assets = _assets(project)
+    state = _load_state(project_id)
+    if not state.segments:
+        raise HTTPException(
+            status_code=400,
+            detail="The edit list is empty. Add at least one clip before exporting.",
+        )
+    _validate(state, assets)
+
+    extension = state.export.format
+    output_name = f"{_safe_name(project['name'])}.{extension}"
+    out_dir = SETTINGS.exports_dir / project_id
+    out_dir.mkdir(parents=True, exist_ok=True)
+    job = db().create_job(project_id, "export", state.model_dump(), output_name)
+    out_path = out_dir / f"{job['id']}.{extension}"
+
+    def runner(progress, cancel):
+        progress(0.02, "preparing")
+        run_export(
+            state.segments,
+            assets,
+            state,
+            out_path,
+            progress=lambda value, stage: progress(0.04 + 0.95 * value, stage),
+            cancel=cancel,
+        )
+        db().log_activity("export.done", output_name, project_id)
+        return {"output_path": str(out_path), "output_name": output_name}
+
+    job_manager().submit(job["id"], runner)
+    db().log_activity("export.start", f"{output_name} ({state.export.format})", project_id)
+    return {"job": db().get_job(job["id"])}
+
+
+@router.get("/jobs")
+def list_jobs(project_id: str | None = None) -> dict:
+    jobs = db().list_jobs(project_id, limit=30)
+    for job in jobs:
+        job["file_url"] = f"/api/jobs/{job['id']}/file" if job["status"] == "done" else None
+    return {"jobs": jobs}
+
+
+@router.get("/jobs/{job_id}")
+def get_job(job_id: str) -> dict:
+    job = db().get_job(job_id)
+    if not job:
+        raise HTTPException(status_code=404, detail="Job not found")
+    job["file_url"] = f"/api/jobs/{job_id}/file" if job["status"] == "done" else None
+    return job
+
+
+@router.post("/jobs/{job_id}/cancel")
+def cancel_job(job_id: str) -> dict:
+    job = db().get_job(job_id)
+    if not job:
+        raise HTTPException(status_code=404, detail="Job not found")
+    if job["status"] in {"done", "failed", "cancelled"}:
+        return {"cancelled": False, "job": job, "detail": f"This job already finished as {job['status']}."}
+    stopped = job_manager().cancel(job_id)
+    db().log_activity("export.cancel", job_id, job["project_id"])
+    return {"cancelled": stopped, "job": db().get_job(job_id)}
+
+
+@router.get("/jobs/{job_id}/file")
+def download_job(job_id: str):
+    from fastapi.responses import FileResponse
+
+    job = db().get_job(job_id)
+    if not job:
+        raise HTTPException(status_code=404, detail="Job not found")
+    if job["status"] != "done" or not job.get("output_path"):
+        raise HTTPException(status_code=409, detail=f"This job is {job['status']}, there is no file yet.")
+    path = Path(job["output_path"])
+    if not path.exists():
+        raise HTTPException(status_code=410, detail="The exported file is missing from disk.")
+    media_type = {
+        "mp4": "video/mp4",
+        "mov": "video/quicktime",
+        "webm": "video/webm",
+    }.get(path.suffix.lstrip("."), "application/octet-stream")
+    return FileResponse(path, media_type=media_type, filename=job.get("output_name") or path.name)
+
+
+@router.delete("/jobs/{job_id}")
+def delete_job(job_id: str) -> dict:
+    job = db().get_job(job_id)
+    if not job:
+        raise HTTPException(status_code=404, detail="Job not found")
+    if job["status"] == "running":
+        raise HTTPException(status_code=409, detail="Stop the export before deleting it.")
+    if job.get("output_path"):
+        Path(job["output_path"]).unlink(missing_ok=True)
+    db().delete_job(job_id)
+    return {"deleted": True, "id": job_id}

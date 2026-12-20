@@ -1,0 +1,37 @@
+/* Responsive behaviour: tablet and phone */
+
+@media (max-width: 1280px) {
+  .editor-layout { grid-template-columns: 260px minmax(0, 1fr); }
+  .editor-layout .inspector { grid-column: 1 / -1; }
+  .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 1024px) {
+  :root { --sidebar-w: 76px; }
+  .sidebar { padding: 18px 10px; }
+  .brand-text, .nav-item span.label, .nav-badge, .nav-group-label, .sidebar-foot .build-chip { display: none; }
+  .nav-item { justify-content: center; padding: 11px; }
+  .editor-layout { grid-template-columns: minmax(0, 1fr); }
+  .grid-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 760px) {
+  .content { padding: 16px 14px 50px; }
+  .topbar { padding: 12px 14px; flex-wrap: wrap; }
+  .grid-4, .grid-3, .grid-2 { grid-template-columns: minmax(0, 1fr); }
+  .editor-layout { grid-template-columns: minmax(0, 1fr); }
+  .shell { flex-direction: column; }
+  .sidebar {
+    position: fixed; inset-block-end: 0; inset-inline: 0; inset-block-start: auto;
+    width: 100%; height: auto; flex-direction: row; overflow-x: auto; padding: 8px;
+    border-inline-end: none; border-block-start: 1px solid var(--border);
+  }
+  .brand, .sidebar-foot { display: none; }
+  .nav { flex-direction: row; gap: 4px; }
+  .nav-item { padding: 10px 12px; }
+  .main { padding-block-end: 70px; }
+  .modal { width: 100%; }
+  .table thead { display: none; }
+  .table tr { display: flex; flex-direction: column; gap: 4px; padding: 10px 0; }
+  .table td { border: none; padding: 2px 0; }
+}

@@ -1,0 +1,236 @@
+/* Wesam theme «نُور» Noor — soft glass, bento, ambient light.
+   The app's single design: loaded last, after the base system and the page styles. */
+
+/* Direction B — «نُور» Noor: soft glass bento.
+   No sidebar: a floating nav bar, ambient light, big rounded bento tiles. */
+
+:root {
+  --radius: 26px;
+  --radius-sm: 16px;
+  --bg: #0a0912;
+  --panel: rgba(255, 255, 255, 0.055);
+  --panel-2: rgba(255, 255, 255, 0.08);
+  --panel-3: rgba(255, 255, 255, 0.11);
+  --border: rgba(255, 255, 255, 0.12);
+  --border-soft: rgba(255, 255, 255, 0.08);
+  --text: #f6f4ff;
+  --text-dim: #c2bdd8;
+  --text-faint: #8b86a3;
+  --accent: #c4b5fd;
+  --accent-2: #f0abfc;
+  --shadow: 0 30px 70px rgba(6, 4, 20, 0.55);
+}
+
+body {
+  font-family: "Wesam Sans", "Segoe UI", system-ui, sans-serif;
+  background:
+    radial-gradient(900px 620px at 88% -6%, rgba(196, 181, 253, 0.28), transparent 62%),
+    radial-gradient(760px 520px at 4% 12%, rgba(240, 171, 252, 0.16), transparent 60%),
+    radial-gradient(1000px 700px at 60% 108%, rgba(56, 189, 248, 0.14), transparent 65%),
+    var(--bg);
+  background-attachment: fixed;
+}
+h1, h2, h3,
+.hero-title { font-family: "Wesam Display", "Wesam Sans", sans-serif; letter-spacing: 0; }
+
+/* shell: no sidebar, one floating bar */
+.shell { display: block; padding: 18px clamp(16px, 3vw, 40px) 60px; }
+.sidebar {
+  position: sticky; top: 14px; z-index: 30; width: auto; height: auto; flex: none;
+  display: flex; flex-direction: row; align-items: center; gap: 18px;
+  padding: 10px 16px; border-radius: 22px;
+  background: rgba(20, 18, 32, 0.62);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  backdrop-filter: blur(26px) saturate(140%);
+  box-shadow: 0 18px 50px rgba(5, 3, 16, 0.5);
+  margin-bottom: 22px;
+}
+.brand { padding: 0; }
+.brand-sub { display: none; }
+.brand-mark { border-radius: 14px; }
+.nav { flex-direction: row; gap: 4px; overflow: visible; flex: 1 1 auto; }
+.nav-group-label,
+.nav-badge { display: none; }
+.nav-item {
+  width: auto; padding: 8px 14px; border-radius: 999px; font-size: 13px;
+  color: var(--text-dim);
+}
+.nav-item svg { width: 16px; height: 16px; }
+.nav-item:hover { background: rgba(255, 255, 255, 0.08); }
+.nav-item.active {
+  background: rgba(255, 255, 255, 0.16); border-color: rgba(255, 255, 255, 0.22); color: #fff;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
+}
+.sidebar-foot { margin: 0; flex: 0 0 auto; }
+.build-chip { display: none; }
+
+.topbar {
+  position: static; background: transparent; border: none; padding: 0 6px 18px;
+}
+.topbar-title h1 { font-size: 26px; }
+.topbar-title span { font-size: 13px; color: var(--text-dim); }
+.content { padding: 0; gap: 22px; }
+
+/* glass */
+.card {
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.085), rgba(255, 255, 255, 0.035));
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  border-radius: 26px;
+  backdrop-filter: blur(22px) saturate(130%);
+  box-shadow: 0 24px 60px rgba(6, 4, 20, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.09);
+  padding: 22px;
+  transition: transform 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease;
+}
+.card-head { margin-bottom: 16px; }
+.card-head h2 { font-size: 16px; letter-spacing: 0.01em; }
+.btn { border-radius: 999px; padding: 10px 18px; }
+.btn-sm { padding: 7px 13px; }
+.btn-primary {
+  background: linear-gradient(135deg, #c4b5fd, #f0abfc);
+  color: #1a1024; box-shadow: 0 16px 40px rgba(196, 181, 253, 0.32);
+}
+
+/* bento hero */
+.hero {
+  position: relative; overflow: hidden;
+  display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: 22px; padding: 22px;
+  border-radius: 34px;
+  background: linear-gradient(150deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.03));
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  backdrop-filter: blur(26px) saturate(140%);
+  box-shadow: 0 40px 100px rgba(6, 4, 20, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  animation: noor-float 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.hero-media {
+  position: relative; border-radius: 24px; overflow: hidden; aspect-ratio: 16 / 9; background: #0d0b16;
+}
+.hero-media img { width: 100%; height: 100%; object-fit: cover; }
+.hero-fallback {
+  width: 100%; height: 100%; display: grid; place-items: center; color: rgba(255, 255, 255, 0.55);
+  background: radial-gradient(circle at 30% 20%, rgba(196, 181, 253, 0.5), transparent 60%),
+              radial-gradient(circle at 80% 80%, rgba(240, 171, 252, 0.35), transparent 60%);
+}
+.hero-scrim {
+  position: absolute; inset: 0;
+  background: linear-gradient(to top, rgba(10, 8, 18, 0.7), transparent 55%);
+}
+.hero-body { display: flex; flex-direction: column; justify-content: center; gap: 12px; padding: 6px 6px 6px 2px; }
+.hero-eyebrow {
+  align-self: flex-start; font-size: 11px; letter-spacing: 0.16em; text-transform: uppercase;
+  color: #f4e9ff; background: rgba(255, 255, 255, 0.12); padding: 5px 12px; border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+}
+.hero-title { font-size: clamp(26px, 2.8vw, 40px); line-height: 1.22; font-weight: 800; }
+.hero-meta { display: flex; gap: 10px; flex-wrap: wrap; font-size: 12.5px; color: var(--text-dim); }
+.hero-actions { display: flex; gap: 10px; margin-top: 8px; flex-wrap: wrap; }
+.hero-side { display: none; }
+
+/* bento stats */
+#dashboard-body > .grid.grid-4 { gap: 18px; }
+.stat-card { border-radius: 24px; }
+.stat-card .stat-value { font-family: "Wesam Display", sans-serif; font-size: 30px; }
+.stat-card:hover { transform: translateY(-3px); border-color: rgba(255, 255, 255, 0.2); }
+
+/* project tiles */
+#recent-projects .project-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+#recent-projects .project-card { border-radius: 22px; overflow: hidden; padding: 0; }
+#recent-projects .project-card:hover {
+  transform: translateY(-4px); border-color: rgba(240, 171, 252, 0.4);
+  box-shadow: 0 30px 70px rgba(6, 4, 20, 0.55);
+}
+#recent-projects .project-poster { aspect-ratio: 4 / 3; }
+#recent-projects .project-body { padding: 16px 18px 18px; }
+#recent-projects .project-body h3 { font-family: "Wesam Display", sans-serif; font-size: 16px; }
+.project-poster .badge { inset-block-start: 12px; inset-inline-start: 12px; background: rgba(10, 8, 18, 0.6); }
+
+/* editor */
+.studio-strip {
+  display: flex; align-items: center; justify-content: space-between; gap: 20px;
+  padding: 18px 24px; border-radius: 26px;
+  background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.1);
+  backdrop-filter: blur(20px);
+}
+.studio-eyebrow { font-size: 10.5px; letter-spacing: 0.2em; text-transform: uppercase; color: var(--text-faint); }
+.studio-id h2 { font-family: "Wesam Display", sans-serif; font-size: 24px; margin-top: 2px; }
+.studio-facts { display: flex; gap: 12px; flex-wrap: wrap; }
+.studio-facts div {
+  display: flex; flex-direction: column; gap: 1px; padding: 8px 16px; border-radius: 16px;
+  background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.08);
+}
+.studio-facts small { font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--text-faint); }
+.studio-facts strong { font-size: 14px; }
+
+.editor-layout {
+  grid-template-columns: 270px minmax(0, 1fr) 360px; gap: 20px; align-items: start;
+}
+.stage { aspect-ratio: 16 / 10; border-radius: 22px; }
+.preview-panel { background: transparent; border: none; box-shadow: none; padding: 0; }
+.timeline-shell {
+  border-radius: 26px; background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1); backdrop-filter: blur(20px);
+}
+.track-lane { border-radius: 18px; background: rgba(0, 0, 0, 0.28); padding: 12px; }
+.timeline-clip { height: 62px; border-radius: 14px; }
+.chat { max-height: 320px; }
+
+@keyframes noor-float {
+  from { opacity: 0; transform: translateY(22px); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero { animation: none; }
+}
+
+/* the bar only carries the pages that exist */
+.nav-item[disabled] { display: none; }
+.hero-media img { filter: brightness(0.85) saturate(1.05); }
+
+
+/* the studio strip carries the project identity; the topbar keeps the tools */
+/* the studio strip carries the project identity on the editor page */
+.studio-mode .topbar-title { display: none; }
+.studio-mode .topbar { justify-content: flex-end; }
+.timeline-shell { position: static; }
+#editor-body { overflow: visible; }
+
+/* the nav bar keeps its shape on narrower screens */
+.sidebar { flex-wrap: wrap; row-gap: 8px; }
+.nav { flex-wrap: wrap; row-gap: 4px; }
+
+/* panels inside the pages pick up the same glass */
+.modal { border-radius: 26px; background: rgba(22, 20, 34, 0.92); border: 1px solid rgba(255, 255, 255, 0.12);
+  backdrop-filter: blur(26px) saturate(140%); box-shadow: 0 40px 100px rgba(6, 4, 20, 0.6); }
+.toast { border-radius: 18px; background: rgba(24, 22, 36, 0.95); backdrop-filter: blur(20px); }
+.list-row, .job, .meta-cell, .build-chip { border-radius: 16px; background: rgba(255, 255, 255, 0.04); }
+.dropzone { border-radius: 22px; background: rgba(255, 255, 255, 0.03); }
+.empty { border-radius: 22px; border-style: dashed; }
+.table th { border-bottom-color: rgba(255, 255, 255, 0.08); }
+.table td { border-bottom-color: rgba(255, 255, 255, 0.06); }
+.lang-switch { border-radius: 999px; background: rgba(255, 255, 255, 0.05); }
+.lang-switch button { border-radius: 999px; }
+.lang-switch button.active { background: rgba(255, 255, 255, 0.18); }
+.input, .select, .textarea { border-radius: 14px; background: rgba(10, 9, 18, 0.6); border-color: rgba(255, 255, 255, 0.12); }
+.type-pill, .preset-chip { border-radius: 999px; }
+.project-grid { gap: 18px; }
+
+/* ---------- keep the Noor bar usable on small screens ---------- */
+@media (max-width: 1024px) {
+  .hero { grid-template-columns: minmax(0, 1fr); }
+  .hero-media { aspect-ratio: 16 / 9; }
+  .studio-strip { flex-direction: column; align-items: flex-start; gap: 14px; }
+}
+
+@media (max-width: 760px) {
+  .sidebar {
+    position: fixed; inset-block-start: auto; inset-block-end: 0; inset-inline: 0;
+    width: 100%; border-radius: 0; margin: 0; padding: 8px;
+    border: none; border-block-start: 1px solid var(--border);
+    overflow-x: auto;
+  }
+  .brand, .sidebar-foot { display: none; }
+  .nav { flex-wrap: nowrap; }
+  .content { padding-bottom: 90px; }
+  .hero { padding: 14px; border-radius: 24px; }
+  .studio-facts { flex-wrap: wrap; }
+}

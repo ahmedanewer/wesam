@@ -1,0 +1,46 @@
+/* Dashboard and project cards */
+
+.stat-card { display: flex; flex-direction: column; gap: 4px; position: relative; overflow: hidden; }
+.stat-card::after {
+  content: ""; position: absolute; inset-block-start: -40px; inset-inline-end: -40px;
+  width: 120px; height: 120px; border-radius: 50%;
+  background: radial-gradient(circle, rgba(139, 92, 246, 0.18), transparent 70%);
+  pointer-events: none;
+}
+
+.project-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(255px, 1fr)); gap: 16px; }
+
+.project-card {
+  display: flex; flex-direction: column; overflow: hidden; padding: 0;
+  transition: transform 0.15s, border-color 0.15s; cursor: pointer;
+}
+.project-card:hover { transform: translateY(-2px); border-color: rgba(139, 92, 246, 0.4); }
+.project-poster {
+  aspect-ratio: 16 / 9; background: #0a0a11; position: relative;
+  display: grid; place-items: center; color: var(--text-faint); overflow: hidden;
+}
+.project-poster img { width: 100%; height: 100%; object-fit: cover; }
+.project-poster .badge { position: absolute; inset-block-start: 10px; inset-inline-start: 10px; }
+.project-body { padding: 14px; display: flex; flex-direction: column; gap: 8px; }
+.project-body h3 { font-size: 14px; }
+.project-meta { display: flex; gap: 10px; flex-wrap: wrap; font-size: 11.5px; color: var(--text-faint); }
+.project-actions { display: flex; gap: 6px; padding: 0 14px 14px; }
+
+.new-card {
+  border: 1.5px dashed #2b2b3b; border-radius: var(--radius); display: grid; place-items: center;
+  min-height: 190px; color: var(--text-dim); cursor: pointer; background: rgba(255, 255, 255, 0.012);
+  gap: 8px; text-align: center; padding: 20px;
+}
+.new-card:hover { border-color: rgba(139, 92, 246, 0.55); color: var(--text); background: rgba(139, 92, 246, 0.05); }
+.new-card svg { width: 26px; height: 26px; color: var(--violet-soft); }
+
+.type-pills { display: flex; gap: 8px; flex-wrap: wrap; }
+.type-pill {
+  padding: 7px 12px; border-radius: 999px; border: 1px solid var(--border);
+  background: var(--panel-2); font-size: 12.5px; color: var(--text-dim); cursor: pointer; font-family: inherit;
+}
+.type-pill.active { border-color: rgba(139, 92, 246, 0.6); background: rgba(139, 92, 246, 0.15); color: #fff; }
+
+.activity-row { display: flex; align-items: center; gap: 10px; font-size: 12.5px; padding: 8px 0; border-bottom: 1px solid var(--border-soft); }
+.activity-row:last-child { border-bottom: none; }
+.activity-row .when { margin-inline-start: auto; color: var(--text-faint); font-size: 11px; white-space: nowrap; }
