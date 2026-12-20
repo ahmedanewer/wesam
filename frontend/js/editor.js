@@ -588,52 +588,6 @@ async function redoEdit() {
 
 /* ---------- timeline (real clips, read-only until phase 6) ---------- */
 
-function renderTimeline() {
-  const host = document.getElementById("timeline-card");
-  if (!host) return;
-  const segments = ED.edit?.segments || [];
-  const total = Math.max(0.001, ED.edit?.total_duration || 0);
-  host.innerHTML = `
-    <div class="card-head">
-      <h2>${DN.t("editor.timeline")}</h2>
-      <div class="spacer"></div>
-      <span class="badge">${DN.t("meta.duration")}: ${DN.fmtDuration(total)}</span>
-      <span class="badge warn">${DN.t("phase")} 6</span>
-    </div>
-    <div class="track">
-      <div class="track-label">${DN.t("editor.track.video")}</div>
-      <div class="track-lane" style="position:relative; overflow:hidden;">
-        ${segments.length ? segments.map((segment) => {
-          const width = Math.max(2, (segment.output_duration / total) * 100);
-          const left = (segment.offset / total) * 100;
-          return `<div class="timeline-clip ${ED.selectedSegmentId === segment.id ? "active" : ""}"
-            data-clip="${segment.id}" title="${DN.escapeHtml(segment.asset_name)} — ${DN.fmtDuration(segment.output_duration)}"
-            style="inset-inline-start:${left}%; width:${width}%">
-            <span class="truncate">${DN.escapeHtml(segment.asset_name)}</span></div>`;
-        }).join("") : `<span>${DN.t("editor.emptyTrack")}</span>`}
-      </div>
-    </div>
-    <div class="track">
-      <div class="track-label">${DN.t("editor.track.text")}</div>
-      <div class="track-lane"><span>${DN.t("editor.emptyTrack")} · ${DN.t("phase")} 5</span></div>
-    </div>
-    <div class="track">
-      <div class="track-label">${DN.t("editor.track.audio")}</div>
-      <div class="track-lane"><span>${DN.t("editor.emptyTrack")} · ${DN.t("phase")} 5</span></div>
-    </div>
-    <p class="small muted" style="margin-top:8px">${DN.t("editor.timelineNote")}</p>`;
-  host.querySelectorAll("[data-clip]").forEach((clip) => {
-    clip.addEventListener("click", () => {
-      ED.selectedSegmentId = clip.dataset.clip;
-      const segment = segments.find((s) => s.id === clip.dataset.clip);
-      if (segment) previewSegment(segment);
-      renderEditList(); renderTimeline();
-    });
-  });
-}
-
-/* ---------- export ---------- */
-
 function renderExportPanel() {
   const host = document.getElementById("export-panel");
   if (!host) return;
