@@ -150,3 +150,20 @@ body[dir="rtl"] .msg.user { justify-content: flex-start; }
   border-radius: var(--radius-sm); background: var(--bg-soft); border: 1px solid var(--border-soft); }
 .cut-row span:first-child { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cut-time { font-variant-numeric: tabular-nums; color: var(--text-dim); direction: ltr; }
+
+/* ---------- captions (phase 5) ---------- */
+.captions-controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; margin-top: 8px; }
+.captions-controls .field { gap: 4px; min-width: 130px; }
+.captions-controls .field span { font-size: 11px; color: var(--text-faint); }
+.captions-grid { display: grid; grid-template-columns: minmax(0, 1fr) 240px; gap: 16px; margin-top: 14px; }
+.cue-list { display: flex; flex-direction: column; gap: 6px; max-height: 340px; overflow-y: auto; padding-inline-end: 4px; }
+.cue-row { display: flex; align-items: center; gap: 8px; }
+.cue-time { font-size: 11px; color: var(--text-faint); width: 96px; flex: 0 0 96px; }
+.cue-row .cue-text { flex: 1 1 auto; padding: 7px 10px; font-size: 13px; }
+.caption-style { display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 18px;
+  background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.08); align-self: start; }
+.caption-style .field { gap: 4px; }
+.caption-style .field span { font-size: 11px; color: var(--text-faint); }
+.check { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--text-dim); }
+.check input { accent-color: var(--violet); width: 15px; height: 15px; }
+@media (max-width: 1024px) { .captions-grid { grid-template-columns: minmax(0, 1fr); } }

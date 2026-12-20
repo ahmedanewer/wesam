@@ -18,6 +18,7 @@ const ED = {
   aiReady: false,
   aiProvider: "",
   smart: { facts: null, proposal: null, busy: false, analysing: false, error: null, highlightSeconds: 30 },
+  captions: { track: null, job: null, busy: false, error: null, model: "base", language: "", timer: null },
 };
 
 function projectId() {
@@ -133,6 +134,7 @@ function renderEditor() {
     </div>
 
     <div class="card" id="smart-card"></div>
+    <div class="card" id="captions-card"></div>
     <div class="card" id="assistant-card"></div>
     <div class="card" id="editlist-card"></div>
     <div class="timeline-shell" id="timeline-card"></div>`;
@@ -140,6 +142,8 @@ function renderEditor() {
   if (window.DESIGN) DESIGN.mountEditor(host, ED.project, ED.edit);
   renderAssets();
   renderSmart();
+  renderCaptions();
+  loadCaptions();
   renderAssistant();
   renderEditList();
   renderTimeline();
@@ -659,6 +663,8 @@ function renderExportPanel() {
       <select class="select" data-export="quality">
         ${["standard", "high", "maximum"].map((value) => `<option value="${value}" ${settings.quality === value ? "selected" : ""}>${DN.t("editor.quality." + value)}</option>`).join("")}
       </select></div>
+    <label class="check" style="margin-top:12px"><input type="checkbox" id="burn-captions" ${settings.burn_captions ? "checked" : ""}>
+      <span>${DN.t("editor.burnCaptions")}</span></label>
     <div class="meta-grid" style="margin-top:12px">
       <div class="meta-cell"><span>${DN.t("editor.outputSize")}</span><strong>${ED.edit?.target_width ?? "—"}×${ED.edit?.target_height ?? "—"}</strong></div>
       <div class="meta-cell"><span>${DN.t("editor.estimatedSize")}</span><strong>~${DN.fmtBytes(ED.edit?.estimated_bytes || 0)}</strong></div>
@@ -671,6 +677,8 @@ function renderExportPanel() {
   host.querySelectorAll("[data-export]").forEach((select) => {
     select.addEventListener("change", () => updateExport({ [select.dataset.export]: select.value }));
   });
+  const burn = host.querySelector("#burn-captions");
+  if (burn) burn.addEventListener("change", () => updateExport({ burn_captions: burn.checked }));
   host.querySelector("#start-export").addEventListener("click", startExport);
   renderJobPanel();
 }
@@ -873,5 +881,5 @@ async function deleteAsset(id) {
 document.addEventListener("DOMContentLoaded", loadEditor);
 document.addEventListener("dn:lang", () => {
   if (!ED.project) return;
-  renderAssets(); renderSmart(); renderAssistant(); renderEditList(); renderTimeline(); renderExportPanel();
+  renderAssets(); renderSmart(); renderCaptions(); renderAssistant(); renderEditList(); renderTimeline(); renderExportPanel();
 });

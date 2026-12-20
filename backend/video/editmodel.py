@@ -54,6 +54,7 @@ class ExportSettings(BaseModel):
     aspect: Aspect = "source"
     fps: int = 30
     quality: Quality = "high"
+    burn_captions: bool = False
 
     @field_validator("fps")
     @classmethod

@@ -54,11 +54,18 @@ def _atempo_chain(speed: float) -> list[str]:
     return chain
 
 
+def _filter_path(path: Path) -> str:
+    """A path FFmpeg's filter syntax accepts on Windows and POSIX."""
+    return str(path).replace("\\", "/").replace(":", "\\:")
+
+
 def build_command(
     segments: list[Segment],
     assets: dict[str, Asset],
     state: EditState,
     out_path: Path,
+    subtitle_path: Path | None = None,
+    fonts_dir: Path | None = None,
 ) -> tuple[list[str], float]:
     """Turn the edit list into one ffmpeg command. Returns (args, expected duration)."""
     ffmpeg = ffmpeg_path()
@@ -126,6 +133,13 @@ def build_command(
         parts.append(f"{joined}concat=n={len(segments)}:v=1:a=1[cv][ca]")
         v_label, a_label = "[cv]", "[ca]"
 
+    if subtitle_path is not None:
+        options = f"filename='{_filter_path(subtitle_path)}'"
+        if fonts_dir is not None:
+            options += f":fontsdir='{_filter_path(fonts_dir)}'"
+        parts.append(f"{v_label}subtitles={options}[vsub]")
+        v_label = "[vsub]"
+
     filter_complex = ";".join(parts)
 
     if state.export.format == "webm":
@@ -159,6 +173,8 @@ def run_export(
     out_path: Path,
     progress: ProgressFn | None = None,
     cancel: threading.Event | None = None,
+    subtitle_path: Path | None = None,
+    fonts_dir: Path | None = None,
 ) -> float:
     """Render the edit list. Returns the expected duration of the result.
 
@@ -167,7 +183,7 @@ def run_export(
     real percentage comes from. A watcher thread kills the process the moment the
     user cancels, so stopping an export is immediate.
     """
-    args, expected = build_command(segments, assets, state, out_path)
+    args, expected = build_command(segments, assets, state, out_path, subtitle_path, fonts_dir)
     out_path.parent.mkdir(parents=True, exist_ok=True)
 
     log_file = tempfile.NamedTemporaryFile(

@@ -9,6 +9,7 @@ uploaded file.
 from __future__ import annotations
 
 import re
+import uuid
 from pathlib import Path
 from typing import Any
 
@@ -19,6 +20,7 @@ from ..config import SETTINGS
 from ..database import utcnow
 from ..jobs import JobManager
 from ..video.editmodel import EditState, ExportSettings, Segment, new_segment_id
+from ..video import captions as caption_tools
 from ..video.engine import Asset, run_export
 from .deps import db
 
@@ -326,19 +328,46 @@ def start_export(project_id: str) -> dict:
     output_name = f"{_safe_name(project['name'])}.{extension}"
     out_dir = SETTINGS.exports_dir / project_id
     out_dir.mkdir(parents=True, exist_ok=True)
+    subtitle_path: Path | None = None
+    fonts_dir: Path | None = None
+    if state.export.burn_captions:
+        raw = db().get_captions(project_id)
+        track = None
+        if raw:
+            try:
+                track = caption_tools.CaptionTrack.model_validate_json(raw)
+            except Exception:
+                track = None
+        if track is None or not track.cues:
+            raise HTTPException(
+                status_code=400,
+                detail="Burn-in is on but this project has no captions yet. Create the captions first, or turn burn-in off.",
+            )
+        first = next(iter(assets.values()))
+        width, height = state.target_size(first.width, first.height)
+        fonts_dir = Path(__file__).resolve().parent.parent / "assets" / "fonts"
+        subtitle_path = SETTINGS.temp_dir / f"{project_id}-{uuid.uuid4().hex[:8]}.ass"
+        caption_tools.write_ass(subtitle_path, track, width, height)
+
     job = db().create_job(project_id, "export", state.model_dump(), output_name)
     out_path = out_dir / f"{job['id']}.{extension}"
 
     def runner(progress, cancel):
         progress(0.02, "preparing")
-        run_export(
-            state.segments,
-            assets,
-            state,
-            out_path,
-            progress=lambda value, stage: progress(0.04 + 0.95 * value, stage),
-            cancel=cancel,
-        )
+        try:
+            run_export(
+                state.segments,
+                assets,
+                state,
+                out_path,
+                progress=lambda value, stage: progress(0.04 + 0.95 * value, stage),
+                cancel=cancel,
+                subtitle_path=subtitle_path,
+                fonts_dir=fonts_dir,
+            )
+        finally:
+            if subtitle_path is not None:
+                subtitle_path.unlink(missing_ok=True)
         db().log_activity("export.done", output_name, project_id)
         return {"output_path": str(out_path), "output_name": output_name}
 

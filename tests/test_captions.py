@@ -164,3 +164,59 @@ def test_transcription_needs_audio(client):
     project = client.post("/api/projects", json={"name": "No media"}).json()
     response = client.post(f"/api/projects/{project['id']}/transcribe", json={})
     assert response.status_code == 400
+
+
+def test_export_burns_captions_into_the_video(client, sample_video: Path):
+    from backend.video.editmodel import EditState, ExportSettings, Segment
+
+    project_id, asset_id = make_project_with_clip(client, sample_video, "Burn in")
+    client.post(f"/api/projects/{project_id}/edit/segments", json={"asset_id": asset_id, "start": 0.0, "end": 1.5})
+    client.put(
+        f"/api/projects/{project_id}/captions",
+        json={"cues": [{"start": 0.1, "end": 1.2, "text": "نص محروق"}]},
+    )
+
+    client.put(
+        f"/api/projects/{project_id}/edit/export",
+        json={"format": "mp4", "resolution": "720p", "aspect": "16:9", "fps": 25, "quality": "standard", "burn_captions": True},
+    )
+    started = client.post(f"/api/projects/{project_id}/export")
+    assert started.status_code == 202, started.text
+    job_id = started.json()["job"]["id"]
+    for _ in range(400):
+        job = client.get(f"/api/jobs/{job_id}").json()
+        if job["status"] in ("done", "failed", "cancelled"):
+            break
+        time.sleep(0.2)
+    assert job["status"] == "done", job
+    download = client.get(f"/api/jobs/{job_id}/file")
+    assert download.status_code == 200
+    assert len(download.content) > 2000
+
+    state = EditState(segments=[Segment(asset_id=asset_id, start=0.0, end=1.5)], export=ExportSettings())
+    assert state.export.burn_captions is False
+
+
+def test_burn_in_without_captions_is_refused(client, sample_video: Path):
+    project_id, asset_id = make_project_with_clip(client, sample_video, "Burn empty")
+    client.post(f"/api/projects/{project_id}/edit/segments", json={"asset_id": asset_id, "start": 0.0, "end": 1.0})
+    client.put(f"/api/projects/{project_id}/edit/export", json={"burn_captions": True})
+    response = client.post(f"/api/projects/{project_id}/export")
+    assert response.status_code == 400
+    assert "captions" in response.json()["error"]
+
+
+def test_build_command_adds_the_subtitle_filter(tmp_path: Path):
+    from backend.video.editmodel import EditState, Segment
+    from backend.video.engine import Asset, build_command
+
+    asset = Asset(id="a", path=tmp_path / "v.mp4", duration=4.0, has_audio=True, width=1280, height=720)
+    state = EditState(segments=[Segment(id="s1", asset_id="a", start=0.0, end=2.0)])
+    ass = tmp_path / "captions.ass"
+    ass.write_text("[Script Info]\n", encoding="utf-8")
+    plain, _ = build_command(state.segments, {"a": asset}, state, tmp_path / "out.mp4")
+    burned, _ = build_command(state.segments, {"a": asset}, state, tmp_path / "out.mp4", subtitle_path=ass)
+    assert not any("subtitles=" in part for part in plain)
+    joined = ";".join(burned)
+    assert "subtitles=filename=" in joined
+    assert "[vsub]" in joined
