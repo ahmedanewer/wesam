@@ -66,6 +66,7 @@ def build_command(
     out_path: Path,
     subtitle_path: Path | None = None,
     fonts_dir: Path | None = None,
+    music: Asset | None = None,
 ) -> tuple[list[str], float]:
     """Turn the edit list into one ffmpeg command. Returns (args, expected duration)."""
     ffmpeg = ffmpeg_path()
@@ -123,6 +124,8 @@ def build_command(
                 "asetpts=PTS-STARTPTS",
                 f"volume={segment.volume:.3f}",
             ]
+        if state.audio.denoise:
+            audio_chain.append(f"afftdn=nr={state.audio.denoise_strength}:nf=-25")
         audio_chain += ["aresample=48000", "aformat=sample_fmts=fltp:channel_layouts=stereo"]
         parts.append(f"[{audio_source}]" + ",".join(audio_chain) + f"[a{i}]")
 
@@ -132,6 +135,34 @@ def build_command(
         joined = "".join(f"[v{i}][a{i}]" for i in range(len(segments)))
         parts.append(f"{joined}concat=n={len(segments)}:v=1:a=1[cv][ca]")
         v_label, a_label = "[cv]", "[ca]"
+
+    audio_label = a_label
+    if state.audio.normalize:
+        parts.append(f"{audio_label}loudnorm=I=-16:TP=-1.5:LRA=11[anorm]")
+        audio_label = "[anorm]"
+
+    if music is not None:
+        music_index = len(input_index) + (1 if silent_index is not None else 0)
+        inputs += ["-stream_loop", "-1", "-i", str(music.path)]
+        music_chain = [
+            f"atrim=start=0:end={expected:.3f}",
+            "asetpts=PTS-STARTPTS",
+            f"volume={state.audio.music_volume:.3f}",
+        ]
+        if state.audio.music_fade_in > 0:
+            music_chain.append(f"afade=t=in:st=0:d={state.audio.music_fade_in:.2f}")
+        if state.audio.music_fade_out > 0 and expected > state.audio.music_fade_out:
+            fade_start = expected - state.audio.music_fade_out
+            music_chain.append(f"afade=t=out:st={fade_start:.2f}:d={state.audio.music_fade_out:.2f}")
+        music_chain += ["aresample=48000", "aformat=sample_fmts=fltp:channel_layouts=stereo"]
+        parts.append(f"[{music_index}:a]" + ",".join(music_chain) + "[music]")
+        if state.audio.music_ducking:
+            parts.append(f"{audio_label}asplit=2[main1][main2]")
+            parts.append("[main2][music]sidechaincompress=threshold=0.03:ratio=8:attack=5:release=350[duck]")
+            parts.append("[main1][duck]amix=inputs=2:duration=first:dropout_transition=0:normalize=0[aout]")
+        else:
+            parts.append(f"{audio_label}[music]amix=inputs=2:duration=first:dropout_transition=0:normalize=0[aout]")
+        audio_label = "[aout]"
 
     if subtitle_path is not None:
         options = f"filename='{_filter_path(subtitle_path)}'"
@@ -158,7 +189,7 @@ def build_command(
         *inputs,
         "-filter_complex", filter_complex,
         "-map", v_label,
-        "-map", a_label,
+        "-map", audio_label,
         *codec,
         "-r", str(fps),
         str(out_path),
@@ -175,6 +206,7 @@ def run_export(
     cancel: threading.Event | None = None,
     subtitle_path: Path | None = None,
     fonts_dir: Path | None = None,
+    music: Asset | None = None,
 ) -> float:
     """Render the edit list. Returns the expected duration of the result.
 
@@ -183,7 +215,7 @@ def run_export(
     real percentage comes from. A watcher thread kills the process the moment the
     user cancels, so stopping an export is immediate.
     """
-    args, expected = build_command(segments, assets, state, out_path, subtitle_path, fonts_dir)
+    args, expected = build_command(segments, assets, state, out_path, subtitle_path, fonts_dir, music)
     out_path.parent.mkdir(parents=True, exist_ok=True)
 
     log_file = tempfile.NamedTemporaryFile(

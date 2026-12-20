@@ -64,10 +64,24 @@ class ExportSettings(BaseModel):
         return value
 
 
+class AudioSettings(BaseModel):
+    """The audio studio: cleanup on the clips, plus one music bed with ducking."""
+
+    denoise: bool = False
+    denoise_strength: int = Field(default=12, ge=1, le=40)
+    normalize: bool = False
+    music_asset_id: str | None = None
+    music_volume: float = Field(default=0.22, ge=0.0, le=1.5)
+    music_ducking: bool = True
+    music_fade_in: float = Field(default=0.8, ge=0.0, le=10.0)
+    music_fade_out: float = Field(default=1.4, ge=0.0, le=10.0)
+
+
 class EditState(BaseModel):
     version: int = 1
     segments: list[Segment] = Field(default_factory=list)
     export: ExportSettings = Field(default_factory=ExportSettings)
+    audio: AudioSettings = Field(default_factory=AudioSettings)
 
     def total_duration(self, durations: dict[str, float]) -> float:
         return round(sum(s.output_duration(durations.get(s.asset_id, 0.0)) for s in self.segments), 3)

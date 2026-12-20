@@ -19,6 +19,7 @@ const ED = {
   aiProvider: "",
   smart: { facts: null, proposal: null, busy: false, analysing: false, error: null, highlightSeconds: 30 },
   captions: { track: null, job: null, busy: false, error: null, model: "base", language: "", timer: null },
+  audio: { busy: false, error: null },
 };
 
 function projectId() {
@@ -134,6 +135,7 @@ function renderEditor() {
     </div>
 
     <div class="card" id="smart-card"></div>
+    <div class="card" id="audio-card"></div>
     <div class="card" id="captions-card"></div>
     <div class="card" id="assistant-card"></div>
     <div class="card" id="editlist-card"></div>
@@ -142,6 +144,7 @@ function renderEditor() {
   if (window.DESIGN) DESIGN.mountEditor(host, ED.project, ED.edit);
   renderAssets();
   renderSmart();
+  renderAudio();
   renderCaptions();
   loadCaptions();
   renderAssistant();
@@ -881,5 +884,5 @@ async function deleteAsset(id) {
 document.addEventListener("DOMContentLoaded", loadEditor);
 document.addEventListener("dn:lang", () => {
   if (!ED.project) return;
-  renderAssets(); renderSmart(); renderCaptions(); renderAssistant(); renderEditList(); renderTimeline(); renderExportPanel();
+  renderAssets(); renderSmart(); renderAudio(); renderCaptions(); renderAssistant(); renderEditList(); renderTimeline(); renderExportPanel();
 });

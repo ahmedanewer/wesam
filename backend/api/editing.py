@@ -142,6 +142,7 @@ def _view(project: dict[str, Any], state: EditState) -> dict[str, Any]:
     return {
         "segments": segments,
         "export": state.export.model_dump(),
+        "audio": state.audio.model_dump(),
         "total_duration": round(offset, 3),
         "target_width": width,
         "target_height": height,
@@ -298,6 +299,34 @@ def reorder(project_id: str, payload: ReorderRequest) -> dict:
     return {"edit": _view(project, state)}
 
 
+class AudioUpdate(BaseModel):
+    denoise: bool | None = None
+    denoise_strength: int | None = Field(default=None, ge=1, le=40)
+    normalize: bool | None = None
+    music_asset_id: str | None = None
+    music_volume: float | None = Field(default=None, ge=0.0, le=1.5)
+    music_ducking: bool | None = None
+    music_fade_in: float | None = Field(default=None, ge=0.0, le=10.0)
+    music_fade_out: float | None = Field(default=None, ge=0.0, le=10.0)
+
+
+@router.put("/projects/{project_id}/edit/audio")
+def update_audio(project_id: str, payload: AudioUpdate) -> dict:
+    project = _project(project_id)
+    state = _load_state(project_id)
+    patch = payload.model_dump(exclude_unset=True)
+    if "music_asset_id" in patch and patch["music_asset_id"]:
+        row = next((a for a in project.get("assets", []) if a["id"] == patch["music_asset_id"]), None)
+        if row is None:
+            raise HTTPException(status_code=404, detail="That music file is not in this project.")
+        if not row["has_audio"]:
+            raise HTTPException(status_code=400, detail="That file has no audio track to use as music.")
+    state.audio = state.audio.model_copy(update=patch)
+    _save_state(project_id, state, "audio settings")
+    db().log_activity("edit.audio", ", ".join(f"{k}={v}" for k, v in patch.items())[:160], project_id)
+    return {"edit": _view(project, state)}
+
+
 @router.put("/projects/{project_id}/edit/export")
 def put_export_settings(project_id: str, payload: ExportSettings) -> dict:
     project = _project(project_id)
@@ -328,6 +357,23 @@ def start_export(project_id: str) -> dict:
     output_name = f"{_safe_name(project['name'])}.{extension}"
     out_dir = SETTINGS.exports_dir / project_id
     out_dir.mkdir(parents=True, exist_ok=True)
+    music: Asset | None = None
+    if state.audio.music_asset_id:
+        row = next((a for a in project.get("assets", []) if a["id"] == state.audio.music_asset_id), None)
+        if row is None:
+            raise HTTPException(
+                status_code=400,
+                detail="The music track is no longer in this project. Pick another one in the audio panel.",
+            )
+        music = Asset(
+            id=row["id"],
+            path=Path(row["path"]),
+            duration=float(row["duration"] or 0.0),
+            has_audio=True,
+            width=0,
+            height=0,
+        )
+
     subtitle_path: Path | None = None
     fonts_dir: Path | None = None
     if state.export.burn_captions:
@@ -364,6 +410,7 @@ def start_export(project_id: str) -> dict:
                 cancel=cancel,
                 subtitle_path=subtitle_path,
                 fonts_dir=fonts_dir,
+                music=music,
             )
         finally:
             if subtitle_path is not None:

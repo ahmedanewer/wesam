@@ -11,10 +11,10 @@ No account, no cloud storage, no Docker. Your videos stay on your disk.
 > installing Python and FFmpeg, the first run, the first project, adding an AI key, troubleshooting,
 > and where your data lives.
 
-**Status: Phases 1-4 are built and working** — foundation, the FFmpeg editing engine, the AI
-assistant with allow-listed plans you approve, and smart cuts measured from the real media. Captions
-and audio, the interactive timeline and the export centre come next; see [Roadmap](#roadmap). This
-README describes exactly what works today, and nothing more.
+**Status: Phases 1-5 are built and working** — foundation, the FFmpeg editing engine, the AI
+assistant with allow-listed plans you approve, smart cuts measured from the real media, captions
+transcribed on the machine, and the audio studio. The interactive timeline and the export centre come
+next; see [Roadmap](#roadmap). This README describes exactly what works today, and nothing more.
 
 ## Screenshots
 
@@ -53,7 +53,8 @@ These are real screenshots of this build running with real uploaded clips.
 | Settings | Storage paths, limits, allowed formats, transcription model, interface language |
 | Language | Full Arabic (RTL) and English (LTR) interface, switchable from the top bar, remembered in the browser |
 | Smart cuts | Real FFmpeg analysis of the media: silences (with a loudness envelope), black stretches, scene changes and repeated shots. Every cut shows the exact source ranges it will remove, with before and after duration, and applies as one undoable revision. Keep-highlights and split-at-scenes use the same measurements. The assistant can use these operations too |
-| Captions (API ready, editor panel next) | Real transcription on your machine with faster-whisper (word timings, Arabic or English), an editable cue list, SRT and VTT download, and ASS subtitles sized to the export frame for burn-in |
+| Captions | Real transcription on your machine with faster-whisper (word timings, Arabic or English), an editable cue list, SRT and VTT download, and ASS subtitles sized to the export frame for burn-in |
+| Audio studio | Cleanup on the clips (FFT noise reduction with an adjustable strength, and loudness matching to -16 LUFS), plus one music bed: any audio file in the project, looped to the timeline, with its own level, automatic ducking under speech (sidechain compression), and fade in/out. All of it is real FFmpeg work at export time and undoable |
 | Edit list | Add any uploaded video as a clip, set in/out points, split at the playhead, reorder, delete, change speed (0.25x-4x) and volume per clip |
 | Editing engine | FFmpeg renders the edit list: trim, merge, speed, volume, convert to MP4 / MOV / WebM (H.264+AAC or VP9+Opus), resolution 720p-4K, aspect 16:9 / 9:16 / 1:1 / 4:5, 24/25/30/60 fps, three quality presets |
 | Export | Background job with real FFmpeg progress, stop button that actually kills the encode, download link, playback of the result in the preview, and the output stays in the project after a restart |
