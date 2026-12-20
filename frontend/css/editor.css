@@ -219,3 +219,13 @@ body[dir="rtl"] .msg.user { justify-content: flex-start; }
   box-shadow: 0 0 10px rgba(240, 171, 252, 0.8); pointer-events: none; margin-inline-start: 110px; }
 .tl-playhead::before { content: ""; position: absolute; top: -4px; inset-inline-start: -4px; width: 10px; height: 10px;
   border-radius: 50%; background: #f0abfc; }
+
+/* ---------- text overlays ---------- */
+.overlay-list { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+.overlay-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; padding: 10px 12px;
+  border-radius: 16px; background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.08); }
+.overlay-row > .input[data-field="text"] { flex: 1 1 220px; min-width: 180px; }
+.overlay-row .mini { display: flex; flex-direction: column; gap: 3px; }
+.overlay-row .mini span { font-size: 10px; color: var(--text-faint); }
+.overlay-row .mini .input, .overlay-row .mini .select { width: 84px; height: 36px; padding: 6px 8px; font-size: 12px; }
+.overlay-row .mini .input[type="color"] { padding: 2px; }

@@ -20,6 +20,7 @@ const ED = {
   smart: { facts: null, proposal: null, busy: false, analysing: false, error: null, highlightSeconds: 30 },
   captions: { track: null, job: null, busy: false, error: null, model: "base", language: "", timer: null },
   audio: { busy: false, error: null },
+  overlays: { busy: false, error: null },
 };
 
 function projectId() {
@@ -139,7 +140,8 @@ function renderEditor() {
     <div class="card" id="captions-card"></div>
     <div class="card" id="assistant-card"></div>
     <div class="card" id="editlist-card"></div>
-    <div class="timeline-shell" id="timeline-card"></div>`;
+    <div class="timeline-shell" id="timeline-card"></div>
+    <div class="card" id="overlays-card"></div>`;
 
   if (window.DESIGN) DESIGN.mountEditor(host, ED.project, ED.edit);
   renderAssets();
@@ -150,6 +152,7 @@ function renderEditor() {
   renderAssistant();
   renderEditList();
   renderTimeline();
+  renderOverlays();
   renderExportPanel();
   wireUpload();
   document.getElementById("save-project").addEventListener("click", saveProject);
@@ -307,6 +310,9 @@ function renderEditList() {
     if (ED.selectedAssetId) addClip(ED.selectedAssetId);
     else DN.toast("warn", DN.t("editor.selectAsset"));
   });
+  host.querySelectorAll("[data-transition]").forEach((select) => {
+    select.addEventListener("change", () => setTransition(select.dataset.transition, select.value));
+  });
   host.querySelectorAll("[data-seg]").forEach((row) => {
     row.addEventListener("click", (event) => {
       if (event.target.closest("button, input")) return;
@@ -350,6 +356,11 @@ function segmentRow(segment, index, total) {
       <input type="number" step="0.25" min="0.25" max="4" value="${segment.speed}" data-patch="speed" data-seg="${segment.id}"></label>
     <label class="seg-field"><span>${DN.t("editor.volume")}</span>
       <input type="number" step="0.1" min="0" max="2" value="${segment.volume}" data-patch="volume" data-seg="${segment.id}"></label>
+    <label class="seg-field"><span>${DN.t("timeline.transition")}</span>
+      <select class="select" data-transition="${segment.id}" style="min-width:92px">
+        <option value="none" ${segment.transition === "none" ? "selected" : ""}>${DN.t("timeline.transition.none")}</option>
+        <option value="fade" ${segment.transition === "fade" ? "selected" : ""}>${DN.t("timeline.transition.fade")}</option>
+      </select></label>
     <div class="seg-actions">
       <button class="btn btn-sm btn-ghost" data-split="${segment.id}" title="${DN.t("editor.splitAt")}">${DN.icon("editor", 14)}</button>
       <button class="btn btn-sm btn-ghost" data-move="${segment.id}" data-dir="-1" ${index === 0 ? "disabled" : ""} title="${DN.t("editor.moveUp")}">↑</button>
@@ -556,6 +567,21 @@ async function discardPlan() {
   ED.plan = null;
   ED.messages = [];
   renderAssistant();
+}
+
+async function setTransition(segmentId, transition) {
+  try {
+    const data = await DN.api(`/api/projects/${ED.project.id}/edit/transitions`, {
+      method: "PUT",
+      body: JSON.stringify({ segment_id: segmentId, transition, duration: 0.5 }),
+    });
+    ED.edit = data.edit;
+    renderEditList();
+    renderTimeline();
+    DN.toast("ok", DN.t("timeline.transitionSet"));
+  } catch (error) {
+    DN.toast("err", DN.t("common.error"), error.message, 8000);
+  }
 }
 
 async function undoEdit() {
@@ -838,5 +864,5 @@ async function deleteAsset(id) {
 document.addEventListener("DOMContentLoaded", loadEditor);
 document.addEventListener("dn:lang", () => {
   if (!ED.project) return;
-  renderAssets(); renderSmart(); renderAudio(); renderCaptions(); renderAssistant(); renderEditList(); renderTimeline(); renderExportPanel();
+  renderAssets(); renderSmart(); renderAudio(); renderCaptions(); renderAssistant(); renderEditList(); renderTimeline(); renderOverlays(); renderExportPanel();
 });

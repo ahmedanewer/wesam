@@ -20,7 +20,7 @@ from pydantic import BaseModel, Field
 from ..config import SETTINGS
 from ..database import utcnow
 from ..jobs import JobManager
-from ..video.editmodel import EditState, ExportSettings, Segment, new_segment_id
+from ..video.editmodel import EditState, ExportSettings, Segment, TextOverlay, new_segment_id
 from ..video import captions as caption_tools
 from ..video.engine import Asset, run_export
 from .deps import db
@@ -144,6 +144,7 @@ def _view(project: dict[str, Any], state: EditState) -> dict[str, Any]:
         "segments": segments,
         "export": state.export.model_dump(),
         "audio": state.audio.model_dump(),
+        "overlays": [overlay.model_dump() for overlay in state.overlays],
         "total_duration": round(offset, 3),
         "target_width": width,
         "target_height": height,
@@ -311,6 +312,69 @@ class AudioUpdate(BaseModel):
     music_fade_out: float | None = Field(default=None, ge=0.0, le=10.0)
 
 
+class OverlayIn(BaseModel):
+    id: str | None = None
+    text: str = Field(default="", max_length=400)
+    start: float = Field(default=0.0, ge=0.0)
+    end: float = Field(default=3.0, ge=0.0)
+    position: str = Field(default="top", pattern="^(bottom|middle|top)$")
+    size: int = Field(default=56, ge=12, le=160)
+    color: str = Field(default="#FFFFFF", max_length=9)
+    background: bool = True
+
+
+class OverlaysUpdate(BaseModel):
+    overlays: list[OverlayIn] = Field(default_factory=list, max_length=200)
+
+
+@router.put("/projects/{project_id}/edit/overlays")
+def update_overlays(project_id: str, payload: OverlaysUpdate) -> dict:
+    project = _project(project_id)
+    state = _load_state(project_id)
+    overlays = []
+    for item in payload.overlays:
+        if not item.text.strip():
+            continue
+        if item.end <= item.start:
+            raise HTTPException(status_code=400, detail=f"The text '{item.text[:30]}' ends before it starts.")
+        overlays.append(
+            TextOverlay(
+                id=item.id or f"ovl_{uuid.uuid4().hex[:8]}",
+                text=item.text.strip(),
+                start=round(item.start, 3),
+                end=round(item.end, 3),
+                position=item.position,
+                size=item.size,
+                color=item.color,
+                background=item.background,
+            )
+        )
+    state.overlays = overlays
+    _save_state(project_id, state, "text overlays")
+    db().log_activity("edit.overlays", f"{len(overlays)} overlay(s)", project_id)
+    return {"edit": _view(project, state)}
+
+
+class TransitionIn(BaseModel):
+    segment_id: str
+    transition: str = Field(default="fade", pattern="^(none|fade)$")
+    duration: float = Field(default=0.5, ge=0.0, le=3.0)
+
+
+@router.put("/projects/{project_id}/edit/transitions")
+def update_transition(project_id: str, payload: TransitionIn) -> dict:
+    project = _project(project_id)
+    state = _load_state(project_id)
+    segment = next((s for s in state.segments if s.id == payload.segment_id), None)
+    if segment is None:
+        raise HTTPException(status_code=404, detail="That clip is not in the edit list.")
+    segment.transition = payload.transition
+    segment.transition_duration = payload.duration
+    _save_state(project_id, state, f"transition: {payload.transition}")
+    db().log_activity("edit.transition", f"{payload.transition} {payload.duration:.2f}s", project_id)
+    return {"edit": _view(project, state)}
+
+
 @router.put("/projects/{project_id}/edit/audio")
 def update_audio(project_id: str, payload: AudioUpdate) -> dict:
     project = _project(project_id)
@@ -377,7 +441,8 @@ def start_export(project_id: str) -> dict:
 
     subtitle_path: Path | None = None
     fonts_dir: Path | None = None
-    if state.export.burn_captions:
+    overlays = [overlay.model_dump() for overlay in state.overlays]
+    if state.export.burn_captions or overlays:
         raw = db().get_captions(project_id)
         track = None
         if raw:
@@ -385,16 +450,18 @@ def start_export(project_id: str) -> dict:
                 track = caption_tools.CaptionTrack.model_validate_json(raw)
             except Exception:
                 track = None
-        if track is None or not track.cues:
+        if state.export.burn_captions and (track is None or not track.cues):
             raise HTTPException(
                 status_code=400,
                 detail="Burn-in is on but this project has no captions yet. Create the captions first, or turn burn-in off.",
             )
+        if track is None:
+            track = caption_tools.CaptionTrack()
         first = next(iter(assets.values()))
         width, height = state.target_size(first.width, first.height)
         fonts_dir = Path(__file__).resolve().parent.parent / "assets" / "fonts"
         subtitle_path = SETTINGS.temp_dir / f"{project_id}-{uuid.uuid4().hex[:8]}.ass"
-        caption_tools.write_ass(subtitle_path, track, width, height)
+        caption_tools.write_ass(subtitle_path, track, width, height, overlays or None)
 
     job = db().create_job(project_id, "export", state.model_dump(), output_name)
     out_path = out_dir / f"{job['id']}.{extension}"

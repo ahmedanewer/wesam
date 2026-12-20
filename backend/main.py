@@ -15,7 +15,7 @@ from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
 from . import __version__
-from .api import assistant, captions, editing, projects, settings, smart, system, uploads
+from .api import assistant, captions, editing, projects, reels, settings, smart, system, uploads
 from .config import SETTINGS
 from .video.analyzer import tools_status
 
@@ -57,6 +57,7 @@ app.include_router(editing.router, prefix="/api")
 app.include_router(assistant.router, prefix="/api")
 app.include_router(smart.router, prefix="/api")
 app.include_router(captions.router, prefix="/api")
+app.include_router(reels.router, prefix="/api")
 
 
 @app.exception_handler(HTTPException)

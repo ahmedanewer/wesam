@@ -104,11 +104,23 @@ def build_command(
         out_duration = (end - start) / segment.speed
         expected += out_duration
 
+        if state.export.fit == "crop":
+            framing = (
+                f"scale={width}:{height}:force_original_aspect_ratio=increase,"
+                f"crop={width}:{height}"
+            )
+        else:
+            framing = (
+                f"scale={width}:{height}:force_original_aspect_ratio=decrease,"
+                f"pad={width}:{height}:(ow-iw)/2:(oh-ih)/2"
+            )
+        fade = ""
+        if segment.transition == "fade" and segment.transition_duration > 0:
+            fade = f",fade=t=in:st=0:d={segment.transition_duration:.2f}"
         parts.append(
             f"[{input_index[segment.asset_id]}:v]"
             f"trim=start={start:.3f}:end={end:.3f},setpts=(PTS-STARTPTS)/{segment.speed:.4f},"
-            f"fps={fps},scale={width}:{height}:force_original_aspect_ratio=decrease,"
-            f"pad={width}:{height}:(ow-iw)/2:(oh-ih)/2,setsar=1,format=yuv420p[v{i}]"
+            f"fps={fps},{framing},setsar=1,format=yuv420p{fade}[v{i}]"
         )
         audio_source = f"{input_index[segment.asset_id]}:a" if asset.has_audio else f"{silent_index}:a"
         if asset.has_audio:
@@ -124,6 +136,8 @@ def build_command(
                 "asetpts=PTS-STARTPTS",
                 f"volume={segment.volume:.3f}",
             ]
+        if segment.transition == "fade" and segment.transition_duration > 0:
+            audio_chain.append(f"afade=t=in:st=0:d={segment.transition_duration:.2f}")
         if state.audio.denoise:
             audio_chain.append(f"afftdn=nr={state.audio.denoise_strength}:nf=-25")
         audio_chain += ["aresample=48000", "aformat=sample_fmts=fltp:channel_layouts=stereo"]

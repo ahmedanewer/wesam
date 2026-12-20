@@ -195,7 +195,34 @@ def _ass_color(value: str) -> str:
     return f"&H00{blue}{green}{red}".upper()
 
 
-def to_ass(track: CaptionTrack, width: int = 1920, height: int = 1080) -> str:
+def _overlay_events(overlays: list[dict] | None, width: int, height: int) -> list[str]:
+    """Text overlays as ASS events, each with its own size, colour and corner."""
+    if not overlays:
+        return []
+    scale = max(0.35, height / 1080.0)
+    alignment = {"bottom": 2, "middle": 5, "top": 8}
+    lines: list[str] = []
+    for overlay in overlays:
+        text = str(overlay.get("text") or "").strip()
+        if not text:
+            continue
+        start = float(overlay.get("start") or 0.0)
+        end = float(overlay.get("end") or start + 1.0)
+        if end <= start:
+            continue
+        size = max(12, int(round(float(overlay.get("size") or 56) * scale)))
+        colour = _ass_color(str(overlay.get("color") or "#FFFFFF"))
+        position = alignment.get(str(overlay.get("position") or "top"), 8)
+        box = 3 if overlay.get("background") else 1
+        text = text.replace("\n", "\\N")
+        lines.append(
+            f"Dialogue: 0,{_ass_clock(start)},{_ass_clock(end)},Wesam,,0,0,0,,"
+            f"{{\\fs{size}\\c{colour}\\an{position}\\bord{2 if box == 1 else 3}}}{text}"
+        )
+    return lines
+
+
+def to_ass(track: CaptionTrack, width: int = 1920, height: int = 1080, overlays: list[dict] | None = None) -> str:
     """SubStation Alpha subtitles, sized to the output frame so text scales with it."""
     style = track.style
     scale = max(0.35, height / 1080.0)
@@ -229,12 +256,13 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         lines.append(
             f"Dialogue: 0,{_ass_clock(cue.start)},{_ass_clock(cue.end)},Wesam,,0,0,0,,{text}"
         )
+    lines.extend(_overlay_events(overlays, width, height))
     return "\n".join(lines) + "\n"
 
 
-def write_ass(path: Path, track: CaptionTrack, width: int, height: int) -> Path:
+def write_ass(path: Path, track: CaptionTrack, width: int, height: int, overlays: list[dict] | None = None) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(to_ass(track, width, height), encoding="utf-8")
+    path.write_text(to_ass(track, width, height, overlays), encoding="utf-8")
     return path
 
 

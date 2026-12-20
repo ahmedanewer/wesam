@@ -35,6 +35,8 @@ class Segment(BaseModel):
     end: float | None = None  # None means "to the end of the asset"
     speed: float = Field(default=1.0, ge=0.25, le=4.0)
     volume: float = Field(default=1.0, ge=0.0, le=2.0)
+    transition: Literal["none", "fade"] = "none"
+    transition_duration: float = Field(default=0.5, ge=0.0, le=3.0)
 
     def resolved_end(self, asset_duration: float) -> float:
         if self.end is None:
@@ -55,6 +57,7 @@ class ExportSettings(BaseModel):
     fps: int = 30
     quality: Quality = "high"
     burn_captions: bool = False
+    fit: Literal["pad", "crop"] = "pad"  # pad adds bars, crop fills the frame
 
     @field_validator("fps")
     @classmethod
@@ -77,11 +80,25 @@ class AudioSettings(BaseModel):
     music_fade_out: float = Field(default=1.4, ge=0.0, le=10.0)
 
 
+class TextOverlay(BaseModel):
+    """Text on the timeline, rendered into the export as a subtitle event."""
+
+    id: str = Field(default_factory=lambda: f"ovl_{uuid.uuid4().hex[:8]}")
+    text: str = Field(default="", max_length=400)
+    start: float = Field(default=0.0, ge=0.0)
+    end: float = Field(default=3.0, ge=0.0)
+    position: Literal["bottom", "middle", "top"] = "top"
+    size: int = Field(default=56, ge=12, le=160)
+    color: str = "#FFFFFF"
+    background: bool = True
+
+
 class EditState(BaseModel):
     version: int = 1
     segments: list[Segment] = Field(default_factory=list)
     export: ExportSettings = Field(default_factory=ExportSettings)
     audio: AudioSettings = Field(default_factory=AudioSettings)
+    overlays: list[TextOverlay] = Field(default_factory=list)
 
     def total_duration(self, durations: dict[str, float]) -> float:
         return round(sum(s.output_duration(durations.get(s.asset_id, 0.0)) for s in self.segments), 3)
