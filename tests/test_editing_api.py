@@ -129,3 +129,24 @@ def test_cancel_a_running_export(client, sample_video: Path):
     assert status in {"cancelled", "done"}
     if status == "cancelled":
         assert client.get(f"/api/jobs/{job_id}/file").status_code == 409
+
+
+def test_jobs_carry_the_export_centre_facts(client, sample_video: Path):
+    project_id, asset_id = make_project_with_clip(client, sample_video)
+    client.post(f"/api/projects/{project_id}/edit/segments", json={"asset_id": asset_id, "start": 0.0, "end": 1.2})
+    client.put(
+        f"/api/projects/{project_id}/edit/export",
+        json={"format": "mp4", "resolution": "720p", "aspect": "9:16", "fps": 25, "quality": "standard"},
+    )
+    started = client.post(f"/api/projects/{project_id}/export").json()
+    job_id = started["job"]["id"]
+    for _ in range(300):
+        job = client.get(f"/api/jobs/{job_id}").json()
+        if job["status"] in ("done", "failed", "cancelled"):
+            break
+        time.sleep(0.2)
+    assert job["status"] == "done"
+    assert job["project_name"].startswith("Edit test")
+    assert job["file_size"] > 1000
+    assert job["preset"]["aspect"] == "9:16"
+    assert job["file_url"].endswith("/file")

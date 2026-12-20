@@ -44,3 +44,19 @@
 .activity-row { display: flex; align-items: center; gap: 10px; font-size: 12.5px; padding: 8px 0; border-bottom: 1px solid var(--border-soft); }
 .activity-row:last-child { border-bottom: none; }
 .activity-row .when { margin-inline-start: auto; color: var(--text-faint); font-size: 11px; white-space: nowrap; }
+
+/* ---------- export centre (phase 7) ---------- */
+.export-presets { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; }
+.export-preset { display: flex; flex-direction: column; gap: 4px; text-align: start; cursor: pointer;
+  padding: 16px 18px; border-radius: 20px; font-family: inherit; color: var(--text);
+  background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.1);
+  backdrop-filter: blur(18px); transition: transform 0.2s, border-color 0.2s, background 0.2s; }
+.export-preset:hover { transform: translateY(-2px); border-color: rgba(240, 171, 252, 0.4); }
+.export-preset.active { background: linear-gradient(150deg, rgba(196, 181, 253, 0.3), rgba(240, 171, 252, 0.14));
+  border-color: rgba(240, 171, 252, 0.6); box-shadow: 0 18px 40px rgba(196, 181, 253, 0.18); }
+.export-preset strong { font-family: "Wesam Display", sans-serif; font-size: 15px; }
+.export-preset span { font-size: 11px; color: var(--text-dim); }
+.queue-row, .history-row { display: flex; align-items: center; gap: 14px; padding: 12px 14px; border-radius: 16px;
+  background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.07); margin-bottom: 8px; }
+.queue-main, .history-main { display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1 1 auto; }
+.queue-main strong, .history-main strong { font-size: 13.5px; }

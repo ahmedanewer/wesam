@@ -8,6 +8,7 @@ uploaded file.
 
 from __future__ import annotations
 
+import json
 import re
 import uuid
 from pathlib import Path
@@ -423,12 +424,26 @@ def start_export(project_id: str) -> dict:
     return {"job": db().get_job(job["id"])}
 
 
+def _job_payload(job: dict[str, Any]) -> dict[str, Any]:
+    """A job with the facts the export centre shows: file, size, project name."""
+    done = job.get("status") == "done"
+    job["file_url"] = f"/api/jobs/{job['id']}/file" if done else None
+    path = Path(job["output_path"]) if job.get("output_path") else None
+    job["file_size"] = path.stat().st_size if path and path.exists() else 0
+    project = db().get_project(job["project_id"]) if job.get("project_id") else None
+    job["project_name"] = project["name"] if project else ""
+    try:
+        params = json.loads(job.get("params_json") or "{}")
+    except Exception:
+        params = {}
+    export = params.get("export") if isinstance(params, dict) else None
+    job["preset"] = export if isinstance(export, dict) else {}
+    return job
+
+
 @router.get("/jobs")
 def list_jobs(project_id: str | None = None) -> dict:
-    jobs = db().list_jobs(project_id, limit=30)
-    for job in jobs:
-        job["file_url"] = f"/api/jobs/{job['id']}/file" if job["status"] == "done" else None
-    return {"jobs": jobs}
+    return {"jobs": [_job_payload(job) for job in db().list_jobs(project_id, limit=30)]}
 
 
 @router.get("/jobs/{job_id}")
@@ -436,8 +451,7 @@ def get_job(job_id: str) -> dict:
     job = db().get_job(job_id)
     if not job:
         raise HTTPException(status_code=404, detail="Job not found")
-    job["file_url"] = f"/api/jobs/{job_id}/file" if job["status"] == "done" else None
-    return job
+    return _job_payload(job)
 
 
 @router.post("/jobs/{job_id}/cancel")
