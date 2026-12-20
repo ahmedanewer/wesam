@@ -10,6 +10,21 @@ half is Arabic, the second half repeats the same steps in English.
 
 ## بالعربي
 
+### الطريقة الأسهل — ويندوز: ملف واحد
+
+لو مش عايز تثبّت حاجة بنفسك: فك ضغط المجلد في **سطح المكتب** أو **المستندات**، ودوس دبل كليك على
+**`Wesam.bat`**. البرنامج بينزّل بايثون و FFmpeg بنفسه أول مرة (حوالي ١٣٠ ميجا، مرة واحدة بس)،
+وبيثبّت المكونات، وفي الآخر بيفتح المتصفح على `http://127.0.0.1:8000`.
+
+- أول تشغيل محتاج إنترنت. بعده البرنامج بيشتغل أوفلاين.
+- لو ظهر تحذير SmartScreen: **More info** ثم **Run anyway**.
+- لو مضاد الفيروسات عطّل التنزيل أو عزل `python.exe`: افتح Windows Security ← Protection history
+  واسمح بالملفات ثم شغّل `Wesam.bat` تاني.
+- محتاج ويندوز ١٠ إصدار ١٨٠٣ أو أحدث (فيه `curl` و `tar`).
+- متحطّش المجلد في `Program Files` ومتنقلوش بعد أول تشغيل.
+
+الخطوات اليدوية اللي تحت لسه شغالة زي ما هي لو حد بيحب يعمل كل حاجة بنفسه.
+
 ### ١. نزّل المشروع وفك الضغط
 
 1. نزّل ملف `wesam.zip`.
@@ -167,6 +182,17 @@ storage\
 - ملف `.env` (اختياري) للضبط فقط، ولا يحتوي أي مفتاح سري إن تركته كما هو.
 
 ---
+
+## In English
+
+### Easiest way - Windows: one file
+
+Unzip the folder to your Desktop or Documents and double-click **`Wesam.bat`**. It downloads its own
+Python and FFmpeg on the first run (about 130 MB, once), installs the packages, and opens
+`http://127.0.0.1:8000` in your browser. The first run needs internet; after that Wesam works offline.
+If SmartScreen warns, choose **More info** then **Run anyway**. Keep the folder out of
+`Program Files` and do not move it after the first run. The manual steps below still work exactly as
+before.
 
 ## In English
 

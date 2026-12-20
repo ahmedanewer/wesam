@@ -1,0 +1,8 @@
+# Wesam on Windows - the same packages as requirements.txt, with one pin that
+# matters for the bundled Python 3.11 runtime.
+-r requirements.txt
+
+# faster-whisper needs av>=11, but av 19 dropped the cp311 wheels. Pinning the
+# last version that ships a Windows cp311 wheel keeps the one-click setup working
+# on the embedded Python 3.11 without a compiler.
+av>=11,<19; python_version < "3.12"

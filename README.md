@@ -10,6 +10,10 @@ No account, no cloud storage, no Docker. Your videos stay on your disk.
 > **New here? Start with [INSTALL.md](INSTALL.md)** — every step in Arabic and English: downloading,
 > installing Python and FFmpeg, the first run, the first project, adding an AI key, troubleshooting,
 > and where your data lives.
+>
+> **Windows, nothing installed?** Double-click **`Wesam.bat`**. It fetches its own Python and FFmpeg
+> on the first run (about 130 MB, once), installs the packages, and opens the app in your browser.
+> No Python install, no PATH editing, no terminal. The manual route in INSTALL.md still works.
 
 **Status: All seven phases are built and working** — foundation, the FFmpeg editing engine, the AI
 assistant with allow-listed plans you approve, smart cuts measured from the real media, captions
@@ -105,7 +109,12 @@ python --version
 ffmpeg -version
 ```
 
-## Run it on Windows (one command)
+## Run it on Windows
+
+Double-click **`Wesam.bat`**: it downloads its own Python and FFmpeg, installs the packages and opens
+the app. Nothing else to install.
+
+Already have Python 3.10+ and FFmpeg on PATH? Then the old one-liner still works:
 
 ```bat
 start.bat
