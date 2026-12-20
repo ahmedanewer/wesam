@@ -357,7 +357,7 @@ function segmentRow(segment, index, total) {
     <label class="seg-field"><span>${DN.t("editor.volume")}</span>
       <input type="number" step="0.1" min="0" max="2" value="${segment.volume}" data-patch="volume" data-seg="${segment.id}"></label>
     <label class="seg-field"><span>${DN.t("timeline.transition")}</span>
-      <select class="select" data-transition="${segment.id}" style="min-width:92px">
+      <select class="select" data-transition="${segment.id}" style="min-width:0">
         <option value="none" ${segment.transition === "none" ? "selected" : ""}>${DN.t("timeline.transition.none")}</option>
         <option value="fade" ${segment.transition === "fade" ? "selected" : ""}>${DN.t("timeline.transition.fade")}</option>
       </select></label>

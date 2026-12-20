@@ -66,7 +66,7 @@
 
 .seg {
   display: grid;
-  grid-template-columns: 26px minmax(140px, 1.6fr) repeat(4, minmax(72px, 0.6fr)) auto;
+  grid-template-columns: 26px minmax(120px, 1.4fr) repeat(5, minmax(62px, 0.55fr)) auto;
   gap: 10px;
   align-items: center;
   padding: 9px 11px;
@@ -90,7 +90,7 @@
   background: #0b0b12; border: 1px solid var(--border); color: var(--text); font-family: inherit;
 }
 .seg-field input:focus { outline: none; border-color: rgba(139, 92, 246, 0.6); }
-.seg-actions { display: flex; gap: 4px; justify-content: flex-end; }
+.seg-actions { display: flex; gap: 4px; justify-content: flex-end; white-space: nowrap; }
 
 .timeline-clip {
   position: absolute; inset-block: 6px; border-radius: 8px; padding: 0 8px;
@@ -109,7 +109,7 @@
 }
 
 @media (max-width: 1100px) {
-  .seg { grid-template-columns: 24px minmax(110px, 1fr) repeat(2, minmax(62px, 0.5fr)); row-gap: 6px; }
+  .seg { grid-template-columns: 24px minmax(110px, 1fr) repeat(2, minmax(56px, 0.5fr)); row-gap: 6px; }
   .seg-actions { grid-column: 1 / -1; justify-content: flex-start; }
 }
 
