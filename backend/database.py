@@ -106,6 +106,13 @@ CREATE TABLE IF NOT EXISTS plans (
 
 CREATE INDEX IF NOT EXISTS idx_plans_project ON plans(project_id);
 
+CREATE TABLE IF NOT EXISTS captions (
+    project_id TEXT PRIMARY KEY REFERENCES projects(id) ON DELETE CASCADE,
+    track_json TEXT NOT NULL DEFAULT '{}',
+    updated_at TEXT NOT NULL
+);
+
+
 CREATE TABLE IF NOT EXISTS activity (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     project_id TEXT,
@@ -334,6 +341,27 @@ class Database:
                 "UPDATE plans SET status = ?, applied_at = ? WHERE id = ?",
                 (status, utcnow() if status == "applied" else None, plan_id),
             )
+
+
+    # ---------- captions ----------
+
+    def get_captions(self, project_id: str) -> str:
+        with self.connect() as conn:
+            row = conn.execute("SELECT track_json FROM captions WHERE project_id = ?", (project_id,)).fetchone()
+        return row["track_json"] if row else ""
+
+    def save_captions(self, project_id: str, payload: str) -> None:
+        with self.connect() as conn:
+            conn.execute(
+                "INSERT INTO captions (project_id, track_json, updated_at) VALUES (?, ?, ?)"
+                " ON CONFLICT(project_id) DO UPDATE SET track_json = excluded.track_json,"
+                " updated_at = excluded.updated_at",
+                (project_id, payload, utcnow()),
+            )
+
+    def delete_captions(self, project_id: str) -> None:
+        with self.connect() as conn:
+            conn.execute("DELETE FROM captions WHERE project_id = ?", (project_id,))
 
     def get_edit_json(self, project_id: str) -> str:
         with self.connect() as conn:

@@ -7,34 +7,34 @@ FFmpeg, and gives you a preview and a finished file.
 
 No account, no cloud storage, no Docker. Your videos stay on your disk.
 
-**Status: Phases 1-3 are built and working** — foundation, the FFmpeg editing engine, and the AI
-assistant that proposes validated edit plans you approve. Smart cuts, captions, the interactive
-timeline and the export centre come next; see [Roadmap](#roadmap). This README describes exactly
-what works today, and nothing more.
+> **New here? Start with [INSTALL.md](INSTALL.md)** — every step in Arabic and English: downloading,
+> installing Python and FFmpeg, the first run, the first project, adding an AI key, troubleshooting,
+> and where your data lives.
+
+**Status: Phases 1-4 are built and working** — foundation, the FFmpeg editing engine, the AI
+assistant with allow-listed plans you approve, and smart cuts measured from the real media. Captions
+and audio, the interactive timeline and the export centre come next; see [Roadmap](#roadmap). This
+README describes exactly what works today, and nothing more.
 
 ## Screenshots
 
-| Dashboard (Arabic, RTL) | Dashboard (English, LTR) |
+| Dashboard (Arabic, RTL) | Editor (Arabic, RTL) |
 | --- | --- |
-| ![Dashboard in Arabic](docs/screenshots/dashboard-ar.png) | ![Dashboard in English](docs/screenshots/dashboard-en.png) |
+| ![Dashboard in Arabic](docs/screenshots/noor-dashboard.png) | ![Editor in Arabic](docs/screenshots/noor-editor.png) |
 
-| Editor | AI configuration |
+| Projects | New project |
 | --- | --- |
-| ![Editor with a real uploaded clip](docs/screenshots/editor-ar.png) | ![AI key settings](docs/screenshots/settings-ar.png) |
+| ![Projects page](docs/screenshots/noor-projects.png) | ![New project dialog](docs/screenshots/noor-new-project.png) |
 
-| Editor after Phase 2: edit list, real export |
+| Editor: smart cuts, assistant, edit list, timeline | AI configuration |
+| --- | --- |
+| ![Editor panels](docs/screenshots/noor-editor-timeline.png) | ![AI key settings](docs/screenshots/noor-settings.png) |
+
+| English interface |
 | --- |
-| ![Edit list and export panel](docs/screenshots/editor-phase2-en.png) |
+| ![Editor in English](docs/screenshots/noor-editor-en.png) |
 
-| AI assistant without a key (editing still works) | AI assistant with a provider |
-| --- | --- |
-| ![Assistant disabled without a key](docs/screenshots/assistant-nokey-ar.png) | ![Assistant ready](docs/screenshots/assistant-ready-ar.png) |
-
-| Any OpenAI-compatible provider, with presets and extra headers |
-| --- |
-| ![Open provider settings](docs/screenshots/settings-open-en.png) |
-
-These are real screenshots of this build running with one uploaded 30-second clip.
+These are real screenshots of this build running with real uploaded clips.
 
 ---
 
@@ -52,6 +52,8 @@ These are real screenshots of this build running with one uploaded 30-second cli
 | Undo history | Every edit is a revision: undo, redo, and a per-project history with labels, including "AI: <summary>" for assistant edits |
 | Settings | Storage paths, limits, allowed formats, transcription model, interface language |
 | Language | Full Arabic (RTL) and English (LTR) interface, switchable from the top bar, remembered in the browser |
+| Smart cuts | Real FFmpeg analysis of the media: silences (with a loudness envelope), black stretches, scene changes and repeated shots. Every cut shows the exact source ranges it will remove, with before and after duration, and applies as one undoable revision. Keep-highlights and split-at-scenes use the same measurements. The assistant can use these operations too |
+| Captions (API ready, editor panel next) | Real transcription on your machine with faster-whisper (word timings, Arabic or English), an editable cue list, SRT and VTT download, and ASS subtitles sized to the export frame for burn-in |
 | Edit list | Add any uploaded video as a clip, set in/out points, split at the playhead, reorder, delete, change speed (0.25x-4x) and volume per clip |
 | Editing engine | FFmpeg renders the edit list: trim, merge, speed, volume, convert to MP4 / MOV / WebM (H.264+AAC or VP9+Opus), resolution 720p-4K, aspect 16:9 / 9:16 / 1:1 / 4:5, 24/25/30/60 fps, three quality presets |
 | Export | Background job with real FFmpeg progress, stop button that actually kills the encode, download link, playback of the result in the preview, and the output stays in the project after a restart |
@@ -101,6 +103,9 @@ ffmpeg -version
 ```bat
 start.bat
 ```
+
+> Full walkthrough, including installing Python and FFmpeg and fixing the usual problems:
+> [INSTALL.md](INSTALL.md) (Arabic first, then English).
 
 The first run creates a virtual environment in `.venv`, installs the requirements, then starts the
 server and opens your browser at <http://127.0.0.1:8000>. Every later run reuses the environment
